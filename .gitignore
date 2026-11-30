@@ -1,0 +1,18 @@
+
+# Données personnelles : fichiers HomeBank et HTML
+data/*
+!data/.gitkeep
+
+# Fichiers Python temporaires
+__pycache__/
+*.py[cod]
+
+# Environnements virtuels Python
+.venv/
+venv/
+
+# Fichiers de configuration sensibles
+.env
+
+# Fichiers système
+.DS_Store

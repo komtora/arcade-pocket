@@ -1,0 +1,8 @@
+services:
+  projetnath:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "5022:5022"
+    volumes:
+      - ./data:/data:ro
