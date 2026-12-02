@@ -1,242 +1,147 @@
-# Arcade Pocket
+# Projet Nath – Arcade Pocket
 
 ## 1. Présentation
 
-Arcade Pocket est une application web développée en Python avec Flask.
+**Arcade Pocket** est une application web développée en Python avec Flask.
 
 Elle permet de consulter le solde d'un compte HomeBank à partir d'un fichier d'export au format XML (`.xhb`).
 
 L'application :
-- Lit le fichier HomeBank.
-- Calcule le solde du compte.
+- Lit automatiquement le fichier HomeBank le plus récemment modifié.
+- Calcule le solde du compte à partir du solde initial et des opérations.
 - Affiche le résultat dans une interface web.
 
-L'application est distribuée sous forme d'image Docker afin de simplifier son déploiement.
+Le fichier HomeBank est stocké à l'extérieur de l'image Docker, dans un répertoire dédié (`/data`).
 
-Le code Python et le modèle HTML sont intégrés dans l'image. Le fichier de données HomeBank reste externe afin de ne pas être intégré à l'image ni publié sur GitHub.
+Plusieurs fichiers `.xhb` peuvent être présents : l'application sélectionne automatiquement le plus récent.
 
 ## 2. Technologies utilisées
 
 - Python 3.12
 - Flask
 - Gunicorn
-- Jinja2
-- Docker
-- Podman (compatible avec les images OCI)
-- Git et GitHub
+- Docker / Docker Compose
+- Git / GitHub
 - GitHub Container Registry (GHCR)
 
-## 3. Prérequis
-
-Pour déployer Arcade Pocket, il faut disposer de :
-
-- Un serveur Linux.
-- Docker ou Podman installé.
-- Un accès à Internet pour récupérer l'image.
-- Le port TCP `5022` disponible.
-- Un fichier de données HomeBank au format `.xhb`.
-
-Les exemples ci-dessous utilisent Docker. Les commandes Podman sont également indiquées.
-
-## 4. Structure du projet
+## 3. Architecture du projet
 
 ```text
-arcade-pocket/
+projet_thunes_nath/
 ├── app/
 │   └── import_hbkNath.py
 ├── templates/
 │   └── montant_tot.html
 ├── data/
-├── .dockerignore
-├── .gitignore
+│   └── (fichiers HomeBank .xhb)
 ├── Dockerfile
 ├── docker-compose.yml
 ├── requirements.txt
-└── README.md
+├── .dockerignore
+└── .gitignore
 ```
 
-Le répertoire `data/` est destiné aux données personnelles. Son contenu n'est pas publié sur GitHub.
+Les fichiers personnels HomeBank ne sont pas intégrés à l'image Docker ni versionnés dans Git.
 
-## 5. Installation et déploiement
+## 4. Fonctionnement
 
-### 5.1 Prérequis
+L'application :
+1. Recherche les fichiers `.xhb` présents dans `/data`.
+2. Sélectionne celui dont la date de modification est la plus récente.
+3. Lit les données XML du compte.
+4. Calcule le solde.
+5. Affiche le montant dans une page HTML.
 
-- Docker ou Podman installé.
-- Le port TCP `5022` disponible.
-- Le fichier de données HomeBank au format `.xhb`.
+Si aucun fichier `.xhb` n'est présent, une erreur est journalisée côté serveur.
 
-### 5.2 Préparation des données
+## 5. Construction de l'image Docker
 
-Créer un répertoire destiné à accueillir les fichiers de données :
+L'image est construite à partir de Python 3.12 Alpine.
+
+```bash
+docker compose build
+```
+
+## 6. Image publiée
+
+L'image est disponible sur GitHub Container Registry :
+
+```text
+ghcr.io/komtora/arcade-pocket:1.2
+```
+
+## 7. Installation avec Docker
+
+Créer un répertoire de données :
 
 ```bash
 sudo mkdir -p /opt/arcade-pocket/data
 ```
 
-Donner les droits d'accès à l'utilisateur qui effectuera le déploiement :
+Déposer un ou plusieurs fichiers `.xhb` dans ce répertoire.
+
+Télécharger l'image :
 
 ```bash
-sudo chown -R "$USER":"$(id -gn)" /opt/arcade-pocket
+sudo docker pull ghcr.io/komtora/arcade-pocket:1.2
 ```
 
-Déposer dans ce répertoire le fichier HomeBank attendu par l'application.
-
-Exemple de nom de fichier :
-
-```text
-xxxxx.xhb
-```
-
-Ce fichier n'est pas intégré à l'image et doit être fourni séparément.
-
-**Important :** dans la version publiée `1.1`, l'application attend précisément le fichier `/data/Compte_Nathan.xhb`. Le fichier fourni doit donc porter ce nom pour fonctionner avec cette image. Si un autre nom est utilisé, le code et l'image doivent être adaptés en conséquence.
-
-Le modèle HTML est directement intégré à l'application.
-
-### 5.3 Récupération de l'image
-
-L'image est publiée sur GitHub Container Registry (GHCR).
-
-Avec Docker :
+Lancer le conteneur :
 
 ```bash
-docker pull ghcr.io/komtora/arcade-pocket:1.1
-```
-
-Avec Podman :
-
-```bash
-podman pull ghcr.io/komtora/arcade-pocket:1.1
-```
-
-### 5.4 Lancement du conteneur
-
-Avec Docker :
-
-```bash
-docker run -d \
+sudo docker run -d \
   --name arcade-pocket \
-  --restart=unless-stopped \
+  --restart unless-stopped \
   -p 5022:5022 \
   -v /opt/arcade-pocket/data:/data:ro \
-  ghcr.io/komtora/arcade-pocket:1.1
+  ghcr.io/komtora/arcade-pocket:1.2
 ```
 
-Avec Podman :
-
-```bash
-podman run -d \
-  --name arcade-pocket \
-  -p 5022:5022 \
-  -v /opt/arcade-pocket/data:/data:ro \
-  ghcr.io/komtora/arcade-pocket:1.1
-```
-
-**Explication des paramètres :**
-
-- `-d` : lance le conteneur en arrière-plan.
-- `--name` : attribue un nom au conteneur.
-- `--restart=unless-stopped` : redémarre automatiquement le conteneur Docker, sauf arrêt volontaire.
-- `-p 5022:5022` : expose le port 5022 du conteneur sur le serveur.
-- `-v /opt/arcade-pocket/data:/data:ro` : monte le répertoire de données dans le conteneur en lecture seule.
-- `ghcr.io/komtora/arcade-pocket:1.1` : image utilisée pour le déploiement.
-
-Avec Podman en mode rootless, la gestion du redémarrage automatique peut nécessiter une configuration complémentaire avec systemd/Quadlet.
-
-### 5.5 Vérification du fonctionnement
-
-Vérifier que le conteneur est démarré.
-
-Avec Docker :
-
-```bash
-docker ps
-```
-
-Avec Podman :
-
-```bash
-podman ps
-```
-
-Pour consulter les journaux :
-
-```bash
-docker logs arcade-pocket
-```
-
-Ou avec Podman :
-
-```bash
-podman logs arcade-pocket
-```
-
-Accéder à l'application depuis un navigateur :
+L'application est accessible à l'adresse :
 
 ```text
-http://ADRESSE_DU_SERVEUR:5022
+http://localhost:5022
 ```
 
-Remplacer `ADRESSE_DU_SERVEUR` par l'adresse IP ou le nom DNS du serveur.
+## 8. Mise à jour des données
 
-Le solde du compte HomeBank doit alors s'afficher.
+Pour actualiser le solde :
+- Déposer un nouveau fichier `.xhb` dans le répertoire `/opt/arcade-pocket/data`.
+- L'application sélectionne automatiquement le fichier le plus récemment modifié.
+- Recharger la page dans le navigateur.
 
-### 5.6 Mise à jour de l'application
+Aucune reconstruction de l'image ni aucun redémarrage du conteneur ne sont nécessaires.
 
-Pour mettre à jour l'application lorsqu'une nouvelle version est publiée, récupérer la nouvelle image puis recréer le conteneur.
+## 9. Mise à jour de l'application
 
-Exemple avec Docker :
-
-Récupérer la nouvelle image :
+Télécharger la nouvelle version :
 
 ```bash
-docker pull ghcr.io/komtora/arcade-pocket:1.1
+sudo docker pull ghcr.io/komtora/arcade-pocket:1.2
 ```
 
 Arrêter et supprimer l'ancien conteneur :
 
 ```bash
-docker stop arcade-pocket
-docker rm arcade-pocket
+sudo docker stop arcade-pocket
+sudo docker rm arcade-pocket
 ```
 
-Relancer le conteneur :
+Relancer le conteneur avec la nouvelle image :
 
 ```bash
-docker run -d \
+sudo docker run -d \
   --name arcade-pocket \
-  --restart=unless-stopped \
+  --restart unless-stopped \
   -p 5022:5022 \
   -v /opt/arcade-pocket/data:/data:ro \
-  ghcr.io/komtora/arcade-pocket:1.1
+  ghcr.io/komtora/arcade-pocket:1.2
 ```
 
-Les données HomeBank restent conservées dans `/opt/arcade-pocket/data`. Il n'est donc pas nécessaire de les recopier lors d'une mise à jour de l'application.
+Les données HomeBank restent conservées sur l'hôte.
 
-## 6. Gestion des données
+## 10. Versions
 
-Les données personnelles HomeBank sont conservées sur le serveur, en dehors du conteneur.
-
-Le montage du répertoire `/data` est effectué en lecture seule (`:ro`).
-
-Cela permet :
-- De conserver les données indépendamment du cycle de vie du conteneur.
-- De modifier le fichier HomeBank sans reconstruire l'image.
-- De ne pas exposer les données personnelles dans le dépôt GitHub.
-- De limiter les possibilités de modification des données par l'application.
-
-## 7. Dépôt et image
-
-**Dépôt GitHub :**
-
-https://github.com/komtora/arcade-pocket
-
-**Registre d'images :**
-
-https://github.com/komtora/arcade-pocket/pkgs/container/arcade-pocket
-
-**Image publiée :**
-
-```text
-ghcr.io/komtora/arcade-pocket:1.1
-```
+- **1.0** : première version de l'application.
+- **1.1** : intégration du modèle HTML dans Flask.
+- **1.2** : sélection automatique du fichier HomeBank le plus récemment modifié.
