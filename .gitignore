@@ -1,5 +1,5 @@
 
-# Données personnelles : fichiers HomeBank et HTML
+# Données personnelles : fichiers HomeBank
 data/*
 !data/.gitkeep
 

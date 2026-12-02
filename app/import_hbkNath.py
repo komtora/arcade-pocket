@@ -3,15 +3,14 @@ import xml.etree.ElementTree as ET
 from decimal import Decimal
 from pathlib import Path
 
-from flask import Flask, abort, current_app
+from flask import Flask, abort, current_app, render_template
 
 app = Flask(__name__)
 
-# Emplacement des données dans le conteneur Docker
+# Emplacement des données dans le conteneur
 DATA_DIR = Path("/data")
 
 FICHIER_XHB = DATA_DIR / "Compte_Nathan.xhb"
-FICHIER_HTML = DATA_DIR / "montant_tot.html"
 
 
 def calculer_solde():
@@ -38,19 +37,13 @@ def index():
     try:
         solde_str = calculer_solde()
 
-        # Lecture du fichier HTML
-        with open(FICHIER_HTML, "r", encoding="utf-8") as f:
-            html_content = f.read()
-
-        # Remplacement du marqueur par le montant calculé
-        html_modifie = html_content.replace("[[SOLDE]]", solde_str)
-
-        return html_modifie
+        # Flask injecte le solde dans le modèle HTML
+        return render_template("montant_tot.html", solde=solde_str)
 
     except Exception:
         # Journalisation de l'erreur côté serveur
         current_app.logger.exception(
-            "Erreur lors du calcul ou de la lecture du solde"
+            "Erreur lors du calcul du solde"
         )
 
         # Ne jamais afficher un faux montant
