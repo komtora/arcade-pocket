@@ -10,12 +10,27 @@ app = Flask(__name__)
 # Emplacement des données dans le conteneur
 DATA_DIR = Path("/data")
 
-FICHIER_XHB = DATA_DIR / "Compte_Nathan.xhb"
+
+def trouver_fichier_xhb():
+    fichiers = list(DATA_DIR.glob("*.xhb"))
+
+    if not fichiers:
+        raise FileNotFoundError("Aucun fichier .xhb trouvé dans /data")
+
+    return max(fichiers, key=lambda fichier: fichier.stat().st_mtime)
 
 
 def calculer_solde():
+    # Recherche du fichier HomeBank le plus récent
+    fichier_xhb = trouver_fichier_xhb()
+
+    # Journalisation du fichier sélectionné
+    current_app.logger.info(
+        "Fichier HomeBank sélectionné : %s", fichier_xhb.name
+    )
+
     # Lecture du fichier HomeBank
-    tree = ET.parse(FICHIER_XHB)
+    tree = ET.parse(fichier_xhb)
     root = tree.getroot()
 
     account = root.find("account")
@@ -33,7 +48,6 @@ def calculer_solde():
 
 @app.route("/")
 def index():
-
     try:
         solde_str = calculer_solde()
 
@@ -42,9 +56,7 @@ def index():
 
     except Exception:
         # Journalisation de l'erreur côté serveur
-        current_app.logger.exception(
-            "Erreur lors du calcul du solde"
-        )
+        current_app.logger.exception("Erreur lors du calcul du solde")
 
         # Ne jamais afficher un faux montant
         abort(500, description="Impossible de consulter le solde.")
